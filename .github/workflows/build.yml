@@ -1,0 +1,885 @@
+name: Build SicnorpPhone APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Generate Full Android Project
+        run: |
+          mkdir -p app/src/main/java/com/sicnorp/phone
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/values
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "SicnorpPhone"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.sicnorp.phone"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.sicnorp.phone"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
+              implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+              <uses-permission android:name="android.permission.CALL_PHONE" />
+              <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+              <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.VIBRATE" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <application
+                  android:allowBackup="true"
+                  android:label="Sicnorp Phone"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.SicnorpPhone">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.DIAL" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.DIAL" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:scheme="tel" />
+                      </intent-filter>
+                  </activity>
+
+                  <activity
+                      android:name=".CallActivity"
+                      android:exported="false"
+                      android:launchMode="singleTop"
+                      android:showWhenLocked="true"
+                      android:turnScreenOn="true"
+                      android:screenOrientation="portrait" />
+
+                  <service
+                      android:name=".SicnorpInCallService"
+                      android:exported="true"
+                      android:permission="android.permission.BIND_INCALL_SERVICE">
+                      <meta-data
+                          android:name="android.telecom.IN_CALL_SERVICE_UI"
+                          android:value="true" />
+                      <meta-data
+                          android:name="android.telecom.IN_CALL_SERVICE_RINGING"
+                          android:value="true" />
+                      <intent-filter>
+                          <action android:name="android.telecom.InCallService" />
+                      </intent-filter>
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Sicnorp Phone</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/themes.xml
+          <resources>
+              <style name="Theme.SicnorpPhone" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+                  <item name="colorPrimary">#121212</item>
+                  <item name="colorPrimaryVariant">#000000</item>
+                  <item name="colorOnPrimary">#FFFFFF</item>
+                  <item name="android:windowBackground">#121212</item>
+              </style>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_circle_decline.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <solid android:color="#E04F26" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_circle_accept.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <solid android:color="#1ED744" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_circle_sicnorp.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <solid android:color="#491EE3" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="#121212"
+              android:gravity="center"
+              android:orientation="vertical"
+              android:padding="24dp">
+
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="Sicnorp Phone"
+                  android:textColor="#FFFFFF"
+                  android:textSize="28sp"
+                  android:textStyle="bold" />
+
+              <TextView
+                  android:id="@+id/tvStatus"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="12dp"
+                  android:gravity="center"
+                  android:text="Durum kontrol ediliyor..."
+                  android:textColor="#B0B0B0"
+                  android:textSize="14sp" />
+
+              <Button
+                  android:id="@+id/btnSetDefault"
+                  android:layout_width="match_parent"
+                  android:layout_height="54dp"
+                  android:layout_marginTop="28dp"
+                  android:backgroundTint="#1ED744"
+                  android:text="1. Varsayılan Telefon Uygulaması Yap"
+                  android:textColor="#000000"
+                  android:textStyle="bold" />
+
+              <Button
+                  android:id="@+id/btnPermissions"
+                  android:layout_width="match_parent"
+                  android:layout_height="54dp"
+                  android:layout_marginTop="12dp"
+                  android:backgroundTint="#2C2C2C"
+                  android:text="2. İzinleri Ver"
+                  android:textColor="#FFFFFF" />
+
+              <Button
+                  android:id="@+id/btnSimulate"
+                  android:layout_width="match_parent"
+                  android:layout_height="54dp"
+                  android:layout_marginTop="24dp"
+                  android:backgroundTint="#491EE3"
+                  android:text="Gelen Arama Simülasyonu (Test)"
+                  android:textColor="#FFFFFF"
+                  android:textStyle="bold" />
+
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_call.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="#181818"
+              android:padding="24dp">
+
+              <LinearLayout
+                  android:id="@+id/topInfo"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="48dp"
+                  android:gravity="center"
+                  android:orientation="vertical">
+
+                  <TextView
+                      android:id="@+id/tvCallState"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="Gelen Arama"
+                      android:textColor="#AAAAAA"
+                      android:textSize="16sp" />
+
+                  <TextView
+                      android:id="@+id/tvCallerName"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="8dp"
+                      android:text="Bilinmeyen Numara"
+                      android:textColor="#FFFFFF"
+                      android:textSize="30sp"
+                      android:textStyle="bold" />
+
+                  <TextView
+                      android:id="@+id/tvCallerNumber"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="4dp"
+                      android:text="+90 555 000 0000"
+                      android:textColor="#CCCCCC"
+                      android:textSize="16sp" />
+
+                  <TextView
+                      android:id="@+id/tvSicnorpBanner"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="16dp"
+                      android:background="#491EE3"
+                      android:paddingHorizontal="16dp"
+                      android:paddingVertical="6dp"
+                      android:text="SICNORP AKTİF — Karşı taraf kapatana kadar bekleniyor"
+                      android:textColor="#FFFFFF"
+                      android:textSize="12sp"
+                      android:textStyle="bold"
+                      android:visibility="gone" />
+              </LinearLayout>
+
+              <!-- Incoming Options: Decline, Accept, Sicnorp -->
+              <LinearLayout
+                  android:id="@+id/incomingControls"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_alignParentBottom="true"
+                  android:layout_marginBottom="48dp"
+                  android:gravity="center"
+                  android:orientation="vertical">
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:gravity="center"
+                      android:orientation="horizontal">
+
+                      <LinearLayout
+                          android:layout_width="0dp"
+                          android:layout_height="wrap_content"
+                          android:layout_weight="1"
+                          android:gravity="center"
+                          android:orientation="vertical">
+
+                          <Button
+                              android:id="@+id/btnDecline"
+                              android:layout_width="84dp"
+                              android:layout_height="84dp"
+                              android:background="@drawable/bg_circle_decline"
+                              android:text="✕"
+                              android:textColor="#FFFFFF"
+                              android:textSize="28sp" />
+
+                          <TextView
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="8dp"
+                              android:text="Decline"
+                              android:textColor="#FFFFFF"
+                              android:textSize="16sp"
+                              android:textStyle="bold" />
+                      </LinearLayout>
+
+                      <LinearLayout
+                          android:layout_width="0dp"
+                          android:layout_height="wrap_content"
+                          android:layout_weight="1"
+                          android:gravity="center"
+                          android:orientation="vertical">
+
+                          <Button
+                              android:id="@+id/btnAccept"
+                              android:layout_width="84dp"
+                              android:layout_height="84dp"
+                              android:background="@drawable/bg_circle_accept"
+                              android:text="📞"
+                              android:textColor="#FFFFFF"
+                              android:textSize="28sp" />
+
+                          <TextView
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="8dp"
+                              android:text="Accept"
+                              android:textColor="#FFFFFF"
+                              android:textSize="16sp"
+                              android:textStyle="bold" />
+                      </LinearLayout>
+                  </LinearLayout>
+
+                  <LinearLayout
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="28dp"
+                      android:gravity="center"
+                      android:orientation="vertical">
+
+                      <Button
+                          android:id="@+id/btnSicnorp"
+                          android:layout_width="84dp"
+                          android:layout_height="84dp"
+                          android:background="@drawable/bg_circle_sicnorp"
+                          android:text="⏳"
+                          android:textColor="#FFFFFF"
+                          android:textSize="28sp" />
+
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="8dp"
+                          android:text="Sicnorp"
+                          android:textColor="#FFFFFF"
+                          android:textSize="16sp"
+                          android:textStyle="bold" />
+                  </LinearLayout>
+              </LinearLayout>
+
+              <!-- Active Call Controls (After Accept) -->
+              <LinearLayout
+                  android:id="@+id/activeControls"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_alignParentBottom="true"
+                  android:layout_marginBottom="48dp"
+                  android:gravity="center"
+                  android:orientation="vertical"
+                  android:visibility="gone">
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:gravity="center"
+                      android:orientation="horizontal">
+
+                      <Button
+                          android:id="@+id/btnMute"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_margin="8dp"
+                          android:backgroundTint="#333333"
+                          android:text="Sessiz"
+                          android:textColor="#FFFFFF" />
+
+                      <Button
+                          android:id="@+id/btnSpeaker"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_margin="8dp"
+                          android:backgroundTint="#333333"
+                          android:text="Hoparlör"
+                          android:textColor="#FFFFFF" />
+
+                      <Button
+                          android:id="@+id/btnMessage"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_margin="8dp"
+                          android:backgroundTint="#1E88E5"
+                          android:text="Mesaj Gönder"
+                          android:textColor="#FFFFFF" />
+                  </LinearLayout>
+
+                  <Button
+                      android:id="@+id/btnEndCall"
+                      android:layout_width="84dp"
+                      android:layout_height="84dp"
+                      android:layout_marginTop="24dp"
+                      android:background="@drawable/bg_circle_decline"
+                      android:text="✕"
+                      android:textColor="#FFFFFF"
+                      android:textSize="28sp" />
+              </LinearLayout>
+
+          </RelativeLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/sicnorp/phone/CallManager.kt
+          package com.sicnorp.phone
+
+          import android.telecom.Call
+          import android.telecom.VideoProfile
+
+          object CallManager {
+              var currentCall: Call? = null
+              var isSicnorpLocked: Boolean = false
+              var isSimulated: Boolean = false
+              var simulatedNumber: String = "+90 555 123 4567"
+              var onCallStateChanged: ((Int) -> Unit)? = null
+
+              private val callback = object : Call.Callback() {
+                  override fun onStateChanged(call: Call, state: Int) {
+                      onCallStateChanged?.invoke(state)
+                      if (state == Call.STATE_DISCONNECTED) {
+                          reset()
+                      }
+                  }
+              }
+
+              fun attachCall(call: Call) {
+                  currentCall = call
+                  isSicnorpLocked = false
+                  isSimulated = false
+                  call.registerCallback(callback)
+              }
+
+              fun startSimulation(number: String = "+90 555 123 4567") {
+                  currentCall = null
+                  isSicnorpLocked = false
+                  isSimulated = true
+                  simulatedNumber = number
+              }
+
+              fun accept() {
+                  if (isSicnorpLocked) return
+                  if (isSimulated) {
+                      onCallStateChanged?.invoke(Call.STATE_ACTIVE)
+                      return
+                  }
+                  currentCall?.answer(VideoProfile.STATE_AUDIO_ONLY)
+              }
+
+              fun decline() {
+                  if (isSicnorpLocked) return
+                  if (isSimulated) {
+                      onCallStateChanged?.invoke(Call.STATE_DISCONNECTED)
+                      reset()
+                      return
+                  }
+                  currentCall?.let { call ->
+                      if (call.state == Call.STATE_RINGING) {
+                          call.reject(false, null)
+                      } else {
+                          call.disconnect()
+                      }
+                  }
+              }
+
+              fun activateSicnorp() {
+                  isSicnorpLocked = true
+              }
+
+              fun endActiveCall() {
+                  if (isSimulated) {
+                      onCallStateChanged?.invoke(Call.STATE_DISCONNECTED)
+                      reset()
+                      return
+                  }
+                  currentCall?.disconnect()
+              }
+
+              fun getCallerNumber(): String {
+                  if (isSimulated) return simulatedNumber
+                  return currentCall?.details?.handle?.schemeSpecificPart ?: "Bilinmeyen Numara"
+              }
+
+              fun reset() {
+                  currentCall?.unregisterCallback(callback)
+                  currentCall = null
+                  isSicnorpLocked = false
+                  isSimulated = false
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/sicnorp/phone/SicnorpInCallService.kt
+          package com.sicnorp.phone
+
+          import android.content.Intent
+          import android.telecom.Call
+          import android.telecom.InCallService
+
+          class SicnorpInCallService : InCallService() {
+              companion object {
+                  var instance: SicnorpInCallService? = null
+              }
+
+              override fun onCreate() {
+                  super.onCreate()
+                  instance = this
+              }
+
+              override fun onDestroy() {
+                  instance = null
+                  super.onDestroy()
+              }
+
+              override fun onCallAdded(call: Call) {
+                  super.onCallAdded(call)
+                  CallManager.attachCall(call)
+                  val intent = Intent(this, CallActivity::class.java).apply {
+                      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                  }
+                  startActivity(intent)
+              }
+
+              override fun onCallRemoved(call: Call) {
+                  super.onCallRemoved(call)
+                  CallManager.onCallStateChanged?.invoke(Call.STATE_DISCONNECTED)
+                  CallManager.reset()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/sicnorp/phone/MainActivity.kt
+          package com.sicnorp.phone
+
+          import android.Manifest
+          import android.app.role.RoleManager
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.os.Build
+          import android.os.Bundle
+          import android.telecom.TelecomManager
+          import android.widget.Button
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
+
+          class MainActivity : AppCompatActivity() {
+
+              private lateinit var tvStatus: TextView
+
+              private val roleLauncher = registerForActivityResult(
+                  ActivityResultContracts.StartActivityForResult()
+              ) {
+                  updateStatus()
+              }
+
+              private val permLauncher = registerForActivityResult(
+                  ActivityResultContracts.RequestMultiplePermissions()
+              ) {
+                  updateStatus()
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  tvStatus = findViewById(R.id.tvStatus)
+
+                  findViewById<Button>(R.id.btnSetDefault).setOnClickListener {
+                      requestDefaultDialer()
+                  }
+
+                  findViewById<Button>(R.id.btnPermissions).setOnClickListener {
+                      requestNeededPermissions()
+                  }
+
+                  findViewById<Button>(R.id.btnSimulate).setOnClickListener {
+                      CallManager.startSimulation("+90 555 987 6543")
+                      startActivity(Intent(this, CallActivity::class.java))
+                  }
+
+                  updateStatus()
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  updateStatus()
+              }
+
+              private fun requestDefaultDialer() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      val roleManager = getSystemService(RoleManager::class.java)
+                      if (roleManager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
+                          !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
+                      ) {
+                          roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+                      } else {
+                          Toast.makeText(this, "Zaten varsayılan telefon uygulaması.", Toast.LENGTH_SHORT).show()
+                      }
+                  } else {
+                      val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).apply {
+                          putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
+                      }
+                      roleLauncher.launch(intent)
+                  }
+              }
+
+              private fun requestNeededPermissions() {
+                  val perms = mutableListOf(
+                      Manifest.permission.READ_PHONE_STATE,
+                      Manifest.permission.CALL_PHONE,
+                      Manifest.permission.ANSWER_PHONE_CALLS,
+                      Manifest.permission.READ_CONTACTS,
+                      Manifest.permission.MODIFY_AUDIO_SETTINGS
+                  )
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      perms.add(Manifest.permission.POST_NOTIFICATIONS)
+                  }
+                  permLauncher.launch(perms.toTypedArray())
+              }
+
+              private fun updateStatus() {
+                  val telecom = getSystemService(TelecomManager::class.java)
+                  val isDefault = telecom.defaultDialerPackage == packageName
+                  val hasPhonePerm = ContextCompat.checkSelfPermission(
+                      this, Manifest.permission.READ_PHONE_STATE
+                  ) == PackageManager.PERMISSION_GRANTED
+
+                  tvStatus.text = if (isDefault && hasPhonePerm) {
+                      "Hazır: Gerçek çağrılar Sicnorp ekranıyla karşılanacak."
+                  } else {
+                      "Kurulum Gerekli: Varsayılan uygulama ve izinleri tamamlayın."
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/sicnorp/phone/CallActivity.kt
+          package com.sicnorp.phone
+
+          import android.content.Intent
+          import android.net.Uri
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.telecom.Call
+          import android.telecom.CallAudioState
+          import android.view.View
+          import android.widget.Button
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import androidx.activity.OnBackPressedCallback
+          import androidx.appcompat.app.AppCompatActivity
+
+          class CallActivity : AppCompatActivity() {
+
+              private lateinit var tvCallState: TextView
+              private lateinit var tvCallerName: TextView
+              private lateinit var tvCallerNumber: TextView
+              private lateinit var tvSicnorpBanner: TextView
+              private lateinit var incomingControls: LinearLayout
+              private lateinit var activeControls: LinearLayout
+
+              private lateinit var btnDecline: Button
+              private lateinit var btnAccept: Button
+              private lateinit var btnSicnorp: Button
+
+              private var isMuted = false
+              private var isSpeaker = false
+              private val handler = Handler(Looper.getMainLooper())
+              private var secondsElapsed = 0
+
+              private val timerRunnable = object : Runnable {
+                  override fun run() {
+                      secondsElapsed++
+                      val mins = secondsElapsed / 60
+                      val secs = secondsElapsed % 60
+                      tvCallState.text = String.format("%02d:%02d", mins, secs)
+                      handler.postDelayed(this, 1000)
+                  }
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_call)
+
+                  tvCallState = findViewById(R.id.tvCallState)
+                  tvCallerName = findViewById(R.id.tvCallerName)
+                  tvCallerNumber = findViewById(R.id.tvCallerNumber)
+                  tvSicnorpBanner = findViewById(R.id.tvSicnorpBanner)
+                  incomingControls = findViewById(R.id.incomingControls)
+                  activeControls = findViewById(R.id.activeControls)
+
+                  btnDecline = findViewById(R.id.btnDecline)
+                  btnAccept = findViewById(R.id.btnAccept)
+                  btnSicnorp = findViewById(R.id.btnSicnorp)
+
+                  val number = CallManager.getCallerNumber()
+                  tvCallerName.text = number
+                  tvCallerNumber.text = number
+
+                  onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                      override fun handleOnBackPressed() {
+                          // Sicnorp veya aktif çağrı sırasında geri tuşunu kilitle
+                      }
+                  })
+
+                  btnDecline.setOnClickListener {
+                      if (!CallManager.isSicnorpLocked) {
+                          CallManager.decline()
+                          finish()
+                      }
+                  }
+
+                  btnAccept.setOnClickListener {
+                      if (!CallManager.isSicnorpLocked) {
+                          CallManager.accept()
+                      }
+                  }
+
+                  btnSicnorp.setOnClickListener {
+                      CallManager.activateSicnorp()
+                      applySicnorpLockUI()
+                  }
+
+                  findViewById<Button>(R.id.btnMute).setOnClickListener {
+                      isMuted = !isMuted
+                      SicnorpInCallService.instance?.setMuted(isMuted)
+                      (it as Button).text = if (isMuted) "Ses Aç" else "Sessiz"
+                  }
+
+                  findViewById<Button>(R.id.btnSpeaker).setOnClickListener {
+                      isSpeaker = !isSpeaker
+                      val route = if (isSpeaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE
+                      SicnorpInCallService.instance?.setAudioRoute(route)
+                      (it as Button).text = if (isSpeaker) "Ahize" else "Hoparlör"
+                  }
+
+                  findViewById<Button>(R.id.btnMessage).setOnClickListener {
+                      val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
+                          data = Uri.parse("smsto:${CallManager.getCallerNumber()}")
+                      }
+                      startActivity(smsIntent)
+                  }
+
+                  findViewById<Button>(R.id.btnEndCall).setOnClickListener {
+                      CallManager.endActiveCall()
+                      finish()
+                  }
+
+                  CallManager.onCallStateChanged = { state ->
+                      runOnUiThread {
+                          when (state) {
+                              Call.STATE_ACTIVE -> switchToActiveCallUI()
+                              Call.STATE_DISCONNECTED -> {
+                                  handler.removeCallbacks(timerRunnable)
+                                  tvCallState.text = "Arama Sona Erdi"
+                                  handler.postDelayed({ finish() }, 900)
+                              }
+                          }
+                      }
+                  }
+
+                  if (CallManager.isSimulated) {
+                      // Simülasyonda 15 saniye sonra karşı taraf kapatmış gibi bitir
+                      handler.postDelayed({
+                          if (CallManager.isSimulated && CallManager.isSicnorpLocked) {
+                              CallManager.onCallStateChanged?.invoke(Call.STATE_DISCONNECTED)
+                              CallManager.reset()
+                          }
+                      }, 15000)
+                  }
+              }
+
+              private fun applySicnorpLockUI() {
+                  tvSicnorpBanner.visibility = View.VISIBLE
+                  tvCallState.text = "Çalıyor (Sicnorp Kilitli)..."
+                  btnAccept.isEnabled = false
+                  btnDecline.isEnabled = false
+                  btnSicnorp.isEnabled = false
+                  btnAccept.alpha = 0.25f
+                  btnDecline.alpha = 0.25f
+                  btnSicnorp.alpha = 0.6f
+              }
+
+              private fun switchToActiveCallUI() {
+                  incomingControls.visibility = View.GONE
+                  activeControls.visibility = View.VISIBLE
+                  secondsElapsed = 0
+                  handler.post(timerRunnable)
+              }
+
+              override fun onDestroy() {
+                  handler.removeCallbacks(timerRunnable)
+                  CallManager.onCallStateChanged = null
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SicnorpPhone-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
